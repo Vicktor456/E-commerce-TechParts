@@ -1124,6 +1124,20 @@ footer {
   color: #5b6e89;
   background: white;
 }
+.history-range {
+  padding: 16px 23px;
+  border-bottom: 1px solid #e9edf2;
+}
+.history-range-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.history-range-fields .field {
+  flex: 1 1 130px;
+  margin-bottom: 0;
+}
 .product-detail {
   display: grid;
   grid-template-columns: 1.05fr 1fr;

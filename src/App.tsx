@@ -2373,20 +2373,33 @@ function PurchaseHistory() {
   );
 }
 
+function localDayBoundary(value: string, dayOffset = 0) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(0);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(year, month - 1, day + dayOffset);
+  return date.toISOString();
+}
+
 function ProductHistory({ productId, admin = false }: { productId: number; admin?: boolean }) {
   const [period, setPeriod] = useState("all");
-  const [asOf, setAsOf] = useState(Date.now);
+  const [range, setRange] = useState<{ start: string; end: string } | null>(null);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [rangeError, setRangeError] = useState("");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const page = cursors.length;
   const cursor = cursors[page - 1];
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [history, setHistory] = useState<Awaited<ReturnType<typeof catalog.history>>>();
+  const showHistory = period !== "custom" || range !== null;
 
   useEffect(() => {
+    if (!showHistory) return;
     const controller = new AbortController();
     setStatus("loading");
-    catalog.history(productId, admin, period, asOf, cursor, controller.signal).then((data) => {
+    catalog.history(productId, admin, range, cursor, controller.signal).then((data) => {
       if (controller.signal.aborted) return;
       setHistory(data);
       setStatus("ready");
@@ -2394,7 +2407,22 @@ function ProductHistory({ productId, admin = false }: { productId: number; admin
       if (!controller.signal.aborted) setStatus("error");
     });
     return () => controller.abort();
-  }, [productId, admin, period, asOf, cursor, attempt]);
+  }, [productId, admin, showHistory, range, cursor, attempt]);
+
+  const applyRange = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const start = localDayBoundary(startDate);
+    // The API excludes the end instant, so use the next local midnight.
+    const end = localDayBoundary(endDate, 1);
+    if (Date.parse(start) >= Date.parse(end)) {
+      setRangeError("A data final deve ser igual ou posterior à data inicial.");
+      return;
+    }
+    setRangeError("");
+    setStatus("loading");
+    setCursors([null]);
+    setRange({ start, end });
+  };
 
   return (
     <section className="surface detail-history">
@@ -2407,18 +2435,56 @@ function ProductHistory({ productId, admin = false }: { productId: number; admin
           aria-label="Período do histórico"
           value={period}
           onChange={(e) => {
-            setPeriod(e.target.value);
-            setAsOf(Date.now());
+            const choice = e.target.value;
+            const now = Date.now();
+            setPeriod(choice);
+            setStatus("loading");
+            setRange(choice === "30" || choice === "90" ? {
+              start: new Date(now - Number(choice) * 86_400_000).toISOString(),
+              end: new Date(now + 1).toISOString(),
+            } : null);
+            setRangeError("");
             setCursors([null]);
           }}
         >
           <option value="all">Todo o período</option>
           <option value="30">Últimos 30 dias</option>
           <option value="90">Últimos 90 dias</option>
+          <option value="custom">Período personalizado</option>
         </select>
       </div>
-      {status === "loading" && <p className="table-empty" role="status">Carregando histórico…</p>}
-      {status === "error" && (
+      {period === "custom" && (
+        <form className="history-range" onSubmit={applyRange}>
+          <div className="history-range-fields">
+            <label className="field">
+              <span>Data inicial</span>
+              <input type="date" name="inicio" required value={startDate} onChange={(event) => {
+                setStartDate(event.target.value);
+                setRangeError("");
+              }} />
+            </label>
+            <label className="field">
+              <span>Data final</span>
+              <input
+                type="date"
+                name="fim"
+                required
+                value={endDate}
+                aria-invalid={!!rangeError}
+                aria-describedby={rangeError ? "price-history-range-error" : undefined}
+                onChange={(event) => {
+                  setEndDate(event.target.value);
+                  setRangeError("");
+                }}
+              />
+            </label>
+            <button className="primary" type="submit">Aplicar período</button>
+          </div>
+          {rangeError && <p className="field-error" id="price-history-range-error" role="alert">{rangeError}</p>}
+        </form>
+      )}
+      {showHistory && status === "loading" && <p className="table-empty" role="status">Carregando histórico…</p>}
+      {showHistory && status === "error" && (
         <div className="table-empty">
           <p role="alert">Não foi possível carregar o histórico.</p>
           <button className="text-button" onClick={() => setAttempt((old) => old + 1)}>
@@ -2426,7 +2492,7 @@ function ProductHistory({ productId, admin = false }: { productId: number; admin
           </button>
         </div>
       )}
-      {status === "ready" && history && (
+      {showHistory && status === "ready" && history && (
         <>
           <table>
             <thead>

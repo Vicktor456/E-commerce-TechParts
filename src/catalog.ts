@@ -106,12 +106,13 @@ export const catalog = {
   details: (id: number, signal: AbortSignal) =>
     request<Product>(`${root}/produtos/${id}`, { signal }),
   adminList: (signal: AbortSignal) => request<Product[]>(adminRoot, { signal }),
-  history: (id: number, admin: boolean, period: string, asOf: number, cursor: string | null, signal: AbortSignal) => {
+  history: (id: number, admin: boolean, range: { start: string; end: string } | null,
+    cursor: string | null, signal: AbortSignal) => {
     const query = new URLSearchParams();
     if (cursor) query.set("cursor", cursor);
-    if (period !== "all") {
-      query.set("inicio", new Date(asOf - Number(period) * 86_400_000).toISOString());
-      query.set("fim", new Date(asOf + 1).toISOString());
+    if (range) {
+      query.set("inicio", range.start);
+      query.set("fim", range.end);
     }
     const base = admin ? adminRoot : `${root}/produtos`;
     return request<Page<PriceEvent>>(`${base}/${id}/historico?${query}`, { signal });

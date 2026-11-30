@@ -56,7 +56,7 @@ async function login(dom, email, password) {
 }
 
 async function customerFlow() {
-  const { dom } = mount();
+  const { dom, requests } = mount();
   const doc = dom.window.document;
   try {
     await until(() => doc.querySelectorAll(".product-card").length === 9, "Catálogo");
@@ -69,6 +69,35 @@ async function customerFlow() {
     screens.push("Catálogo");
     dom.window.location.hash = "produto/1";
     await until(() => doc.querySelector(".detail-history tbody tr"), "Detalhes e histórico");
+    const historyPath = "/api/catalogo/produtos/1/historico";
+    const prices = await (await dom.window.fetch(historyPath)).json();
+    const recordedAt = new Date(prices.items[0].date);
+    const day = [recordedAt.getFullYear(), recordedAt.getMonth() + 1, recordedAt.getDate()]
+      .map((part) => String(part).padStart(2, "0")).join("-");
+    const period = doc.querySelector('[aria-label="Período do histórico"]');
+    value(dom, period, "custom");
+    const start = await until(() => doc.querySelector('.history-range [name="inicio"]'), "Calendário inicial");
+    const end = start.form.elements.fim;
+    const apply = start.form.querySelector('[type="submit"]');
+    value(dom, start, day);
+    value(dom, end, "2000-01-01");
+    apply.click();
+    await until(() => start.form.querySelector('[role="alert"]'), "Validação da ordem das datas");
+    value(dom, end, day);
+    apply.click();
+    const filtered = await until(() => requests.find(({ resource }) => resource.startsWith(`${historyPath}?inicio=`)),
+      "Consulta do período personalizado");
+    const bounds = new URL(filtered.resource, settings.baseUrl).searchParams;
+    const localStart = new Date(recordedAt.getFullYear(), recordedAt.getMonth(), recordedAt.getDate());
+    const localEnd = new Date(recordedAt.getFullYear(), recordedAt.getMonth(), recordedAt.getDate() + 1);
+    assert.equal(bounds.get("inicio"), localStart.toISOString());
+    assert.equal(bounds.get("fim"), localEnd.toISOString());
+    await until(() => doc.querySelector(".detail-history tbody tr"), "Resultados dentro do período");
+    value(dom, start, "2000-01-01");
+    value(dom, end, "2000-01-01");
+    apply.click();
+    await until(() => doc.querySelector(".detail-history .table-empty")?.textContent === "Nenhum registro neste período.",
+      "Período sem registros");
     screens.push("Detalhes do produto");
 
     dom.window.location.hash = "cadastro";

@@ -73,6 +73,10 @@ Se o Vite mostrar `ECONNREFUSED 127.0.0.1:8000`, confira se o Catalog Service es
 
 Para voltar a executar o sistema com a mesma base e as dependências já instaladas, repita os passos **1, 3 e 4**.
 
+### Filtrar o histórico de preços por data
+
+Nos detalhes do produto ou na edição administrativa, abra **Histórico de preços**, selecione **Período personalizado** e informe as datas inicial e final. Depois, clique em **Aplicar período**. O filtro inclui os dois dias completos no fuso do dispositivo. Para consultar um único dia, escolha a mesma data nos dois campos.
+
 ### Compra simulada
 
 Entre como cliente, adicione produtos ao carrinho e clique em **Concluir compra**. O carrinho é encerrado e exibe **Compra concluída!**. A simulação dispensa dados de pagamento.
