@@ -1,13 +1,14 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from datetime import UTC
+from datetime import UTC, datetime
+from decimal import Decimal
 from os import getenv
 from time import perf_counter
 from typing import Annotated
 
 from bson import ObjectId
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import PyMongoError
@@ -92,6 +93,40 @@ class CartCheckout(CartActivity):
     )
 
 
+class PurchasedItem(BaseModel):
+    code: int
+    name: str | None
+    quantity: int
+    unitPrice: Decimal | None
+
+
+class Purchase(BaseModel):
+    id: str
+    completedAt: datetime
+    items: list[PurchasedItem]
+    total: Decimal | None
+
+    @classmethod
+    def from_document(cls, cart):
+        items = []
+        for item in cart["itens"]:
+            price = item.get("preco_unitario")
+            items.append(PurchasedItem(
+                code=item["produto_id"], name=item.get("nome"), quantity=item["quantidade"],
+                unitPrice=price.to_decimal() if price is not None else None,
+            ))
+        prices = [item.unitPrice * item.quantity for item in items if item.unitPrice is not None]
+        return cls(
+            id=str(cart["_id"]), completedAt=cart["encerrado_em"].replace(tzinfo=UTC), items=items,
+            total=sum(prices, Decimal(0)) if len(prices) == len(items) else None,
+        )
+
+
+class PurchaseHistory(BaseModel):
+    purchases: list[Purchase]
+    nextCursor: str | None
+
+
 class StockTotal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     total: int = Field(ge=0, le=1_000_000, strict=True)
@@ -162,6 +197,16 @@ def start_cart(request: Request, user_id: Customer, _body: dict):
     return Response(status_code=204)
 
 
+@app.get("/api/carrinho/historico")
+def purchase_history(
+    request: Request, user_id: Customer, cursor: Annotated[CartId | None, Query()] = None,
+) -> PurchaseHistory:
+    carts, next_cursor = persistence.completed_purchases(
+        request.app.state.database, user_id, ObjectId(cursor) if cursor else None,
+    )
+    return PurchaseHistory(purchases=[Purchase.from_document(cart) for cart in carts], nextCursor=next_cursor)
+
+
 @app.put("/api/carrinho/atividade", status_code=204)
 def update_activity(request: Request, user_id: Customer, data: CartActivity):
     persistence.touch_cart(request.app.state.database, user_id, ObjectId(data.cartId))
@@ -173,11 +218,8 @@ def checkout(request: Request, user_id: Customer, data: CartCheckout):
     database = request.app.state.database
     cart_id = ObjectId(data.cartId)
     cart = persistence.get_active_cart(database, user_id)
-    if cart is not None and cart["_id"] == cart_id:
-        refs = product_refs(list(data.items))
-        if any(not refs.get(code, {}).get("active") for code in data.items):
-            raise HTTPException(409, "Remova os produtos indisponíveis do carrinho para concluir a compra.")
-    persistence.complete_cart(database, user_id, cart_id, data.items)
+    refs = product_refs(list(data.items)) if cart is not None and cart["_id"] == cart_id else {}
+    persistence.complete_cart(database, user_id, cart_id, data.items, refs)
     return Response(status_code=204)
 
 

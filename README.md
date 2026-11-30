@@ -79,6 +79,8 @@ Entre como cliente, adicione produtos ao carrinho e clique em **Concluir compra*
 
 A disponibilidade diminui na reserva. Na conclusão, o sistema desconta as unidades do estoque total e da quantidade reservada na mesma transação. Por exemplo, um estoque com 2 unidades totais e 1 reservada passa a ter 1 unidade total, 0 reservadas e 1 disponível.
 
+Em **Minha conta**, o cliente pode consultar seu **Histórico de compras**. A lista mostra apenas as compras concluídas daquele cliente, com data no fuso do dispositivo, produtos, quantidades, preços unitários e total. O nome e o preço de cada item são registrados ao concluir a compra. Compras anteriores à inclusão do histórico aparecem com o código do produto e a quantidade, pois esses registros ainda não guardavam nome e preço.
+
 ## Validação da prova de conceito
 
 Com o MongoDB local em execução, instale as ferramentas de validação em uma pasta temporária e execute a suíte na raiz do projeto:

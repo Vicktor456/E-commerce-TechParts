@@ -1744,6 +1744,17 @@ td {
   color: #8c9aad;
   font-size: 12px;
 }
+.purchase-history {
+  margin-top: 20px;
+}
+.purchase-record + .purchase-record {
+  border-top: 1px solid #e9edf2;
+}
+.purchase-record > .surface-heading {
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding-block: 15px;
+}
 .admin-layout {
   display: grid;
   grid-template-columns: 205px minmax(0, 1fr);

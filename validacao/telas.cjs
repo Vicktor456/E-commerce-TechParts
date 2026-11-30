@@ -113,6 +113,11 @@ async function customerFlow() {
     assert.equal(after.total, before.total - 1);
     assert.equal(after.baseReserved, before.baseReserved - 1);
     screens.push("Meu carrinho");
+    button(doc, "Ver histórico de compras").click();
+    const purchase = await until(() => doc.querySelector(".purchase-record"), "Histórico de compras");
+    assert.equal(doc.querySelectorAll(".purchase-record").length, 1);
+    assert.equal(purchase.querySelector("tbody td").textContent, before.name);
+    assert.match(purchase.textContent, /899,90/);
   } finally {
     dom.window.close();
   }

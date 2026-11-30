@@ -1512,6 +1512,7 @@ export default function App() {
               <Icon name="logout" size={17} /> Sair da conta
             </button>
           </section>
+          {user?.role === "client" && <PurchaseHistory key={user.id} />}
         </main>
       )}
 
@@ -1702,8 +1703,8 @@ export default function App() {
                     <h2>Compra concluída!</h2>
                     <p>Simulação concluída. Nenhum pagamento foi realizado.</p>
                   </div>
-                  <button className="primary" onClick={() => go("catalogo")}>
-                    Continuar navegando
+                  <button className="primary" onClick={() => go("conta")}>
+                    Ver histórico de compras
                     <Icon name="arrow" size={18} />
                   </button>
                 </div>
@@ -2285,6 +2286,84 @@ function Field({
         hint && <small className="field-hint">{hint}</small>
       )}
     </label>
+  );
+}
+
+function PurchaseHistory() {
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const cursor = cursors[cursors.length - 1];
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof purchases.history>>>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatus("loading");
+    purchases.history(cursor, controller.signal).then((data) => {
+      if (controller.signal.aborted) return;
+      setHistory(data);
+      setStatus("ready");
+    }).catch(() => {
+      if (!controller.signal.aborted) setStatus("error");
+    });
+    return () => controller.abort();
+  }, [cursor, attempt]);
+
+  return (
+    <section className="surface purchase-history" aria-labelledby="purchase-history-title">
+      <div className="surface-heading">
+        <h2 id="purchase-history-title">Histórico de compras</h2>
+      </div>
+      {status === "loading" && <p className="table-empty" role="status">Carregando compras.</p>}
+      {status === "error" && (
+        <div className="table-empty">
+          <p role="alert">Não foi possível carregar o histórico de compras.</p>
+          <button className="text-button" onClick={() => setAttempt((value) => value + 1)}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {status === "ready" && history && (
+        <>
+          {history.purchases.map((purchase) => (
+            <article className="purchase-record" key={purchase.id}>
+              <div className="surface-heading">
+                <h3><time dateTime={purchase.completedAt}>
+                  {new Date(purchase.completedAt).toLocaleString("pt-BR", {
+                    dateStyle: "short", timeStyle: "short",
+                  })}
+                </time></h3>
+                {purchase.total !== null && <strong>Total {money(Number(purchase.total))}</strong>}
+              </div>
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th>Produto</th><th>Quantidade</th><th>Preço unitário</th></tr></thead>
+                  <tbody>
+                    {purchase.items.map((item) => (
+                      <tr key={item.code}>
+                        <td>{item.name ?? `Produto #${item.code}`}</td>
+                        <td>{item.quantity}</td>
+                        <td>{item.unitPrice === null ? "Sem registro" : money(Number(item.unitPrice))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          ))}
+          {!history.purchases.length && <p className="table-empty">Você ainda não concluiu nenhuma compra.</p>}
+          {(cursors.length > 1 || history.nextCursor) && (
+            <div className="pagination">
+              <span>Página {cursors.length}</span>
+              <div>
+                <button disabled={cursors.length === 1} onClick={() => setCursors(cursors.slice(0, -1))}>Anterior</button>
+                <button disabled={!history.nextCursor} onClick={() => setCursors([...cursors, history.nextCursor])}>Próxima</button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

@@ -6,6 +6,16 @@ export type Cart = {
   expiresAt: string | null;
   items: { id: number; quantity: number; product: Product | null }[];
 };
+
+type PurchaseHistory = {
+  purchases: {
+    id: string;
+    completedAt: string;
+    items: { code: number; name: string | null; quantity: number; unitPrice: string | null }[];
+    total: string | null;
+  }[];
+  nextCursor: string | null;
+};
 type Stock = Pick<Product, "total" | "baseReserved">;
 
 export class CartError extends Error {
@@ -35,6 +45,10 @@ const put = (body: object): RequestInit => ({
 export const purchases = {
   cart: async (signal: AbortSignal): Promise<Cart> =>
     (await request("/api/carrinho", { signal })).json(),
+  history: async (cursor: string | null, signal: AbortSignal): Promise<PurchaseHistory> => {
+    const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+    return (await request(`/api/carrinho/historico${query}`, { signal })).json();
+  },
   setQuantity: (cartId: string | null, id: number, quantity: number) =>
     request(`/api/carrinho/itens/${id}`, put({ cartId, quantity })),
   touch: (cartId: string) => request("/api/carrinho/atividade", put({ cartId })),

@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
+from bson.decimal128 import Decimal128
 from fastapi import HTTPException
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
@@ -21,6 +23,9 @@ def initialize_cart(database):
     )
     database.carrinhos.create_index([("status", 1), ("expira_em", 1), ("_id", 1)])
     database.carrinhos.create_index([("usuario_id", 1), ("status", 1)])
+    database.carrinhos.create_index([
+        ("usuario_id", 1), ("status", 1), ("encerrado_em", -1), ("_id", -1),
+    ])
     database.carrinhos.update_many(
         {"status": "ativo", "expira_em": {"$exists": False}},
         [{"$set": {"expira_em": {"$add": [
@@ -193,7 +198,20 @@ def set_cart_quantity(database, user_id, cart_id, code, quantity, product_active
         raise HTTPException(409, EXPIRED_MESSAGE)
 
 
-def complete_cart(database, user_id, cart_id, expected_items):
+def completed_purchases(database, user_id, before, limit=10):
+    query = {"usuario_id": user_id, "status": "concluido"}
+    if before is not None:
+        boundary = database.carrinhos.find_one({**query, "_id": before}, {"encerrado_em": 1})
+        if boundary is None:
+            raise HTTPException(422, "Página do histórico inválida.")
+        ended = boundary["encerrado_em"]
+        query["$or"] = [{"encerrado_em": {"$lt": ended}}, {"encerrado_em": ended, "_id": {"$lt": before}}]
+    rows = list(database.carrinhos.find(query, {"encerrado_em": 1, "itens": 1})
+                .sort([("encerrado_em", -1), ("_id", -1)]).limit(limit + 1))
+    return rows[:limit], str(rows[limit - 1]["_id"]) if len(rows) > limit else None
+
+
+def complete_cart(database, user_id, cart_id, expected_items, products):
     query = {"_id": cart_id, "usuario_id": user_id}
 
     def confirm(session):
@@ -211,8 +229,18 @@ def complete_cart(database, user_id, cart_id, expected_items):
         if cart["status"] != "ativo" or not items or items != expected_items:
             raise HTTPException(409, STALE_MESSAGE)
 
+        if any(not products.get(code, {}).get("active") for code in items):
+            raise HTTPException(409, "Remova os produtos indisponíveis do carrinho para concluir a compra.")
+        purchased_items = []
+        for item in cart["itens"]:
+            product = products[item["produto_id"]]
+            purchased_items.append({
+                **item, "nome": product["name"],
+                "preco_unitario": Decimal128(Decimal(str(product["price"]))),
+            })
         database.carrinhos.update_one(
-            query, {"$set": {"status": "concluido", "encerrado_em": now}}, session=session,
+            query, {"$set": {"status": "concluido", "encerrado_em": now, "itens": purchased_items}},
+            session=session,
         )
         for code, quantity in sorted(items.items()):
             result = database.estoques.update_one(
