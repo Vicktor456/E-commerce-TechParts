@@ -493,6 +493,7 @@ export default function App() {
   const [cartState, setCartState] = useState<{ owner: string; data: Cart; status: LoadStatus }>();
   const [cartAttempt, setCartAttempt] = useState(0);
   const [cartBusy, setCartBusy] = useState(false);
+  const [completedPurchaseOwner, setCompletedPurchaseOwner] = useState<string>();
   const lastCartActivity = useRef<{ id: string; at: number }>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category | "">("");
@@ -559,6 +560,7 @@ export default function App() {
       await auth.logout();
       setUser(null);
       setCartState(undefined);
+      setCompletedPurchaseOwner(undefined);
       setAdminProducts([]);
       setAdminAccess("pending");
       go("catalogo");
@@ -765,6 +767,7 @@ export default function App() {
     try {
       await purchases.setQuantity(cart.id, id, quantity);
       if (added) {
+        setCompletedPurchaseOwner(undefined);
         notify("Produto adicionado ao carrinho e reservado.");
         go("carrinho");
       } else if (!quantity) {
@@ -778,6 +781,24 @@ export default function App() {
       setCartState((previous) => previous?.owner === cartOwner
         ? { ...previous, status: "loading" }
         : previous);
+      setCartAttempt((attempt) => attempt + 1);
+      setCartBusy(false);
+    }
+  };
+  const checkout = async () => {
+    if (!cartOwner || !cart.id || !cart.items.length || affectedItems.length ||
+        cartBusy || cartStatus !== "ready") return;
+    setCartBusy(true);
+    try {
+      await purchases.checkout(cart.id, cart.items);
+      setCompletedPurchaseOwner(cartOwner);
+      setCartState((previous) => previous?.owner === cartOwner
+        ? { owner: cartOwner, data: emptyCart, status: "ready" }
+        : previous);
+      setCatalogAttempt((attempt) => attempt + 1);
+    } catch (error) {
+      notify(error instanceof CartError ? error.message : "Não foi possível concluir a compra. Tente novamente.");
+    } finally {
       setCartAttempt((attempt) => attempt + 1);
       setCartBusy(false);
     }
@@ -1662,15 +1683,30 @@ export default function App() {
                         <Icon name="check" size={19} /> Itens reservados
                       </div>
                       <p>
-                        Os valores usam os preços atuais do catálogo.
+                        A compra é simulada e usa os preços atuais do catálogo.
                       </p>
-                      <button className="secondary" onClick={() => go("catalogo")}>
-                        Continuar navegando
+                      <button
+                        className="primary"
+                        disabled={cartBusy || cartStatus !== "ready" || !cart.id || !!affectedItems.length}
+                        onClick={() => void checkout()}
+                      >
+                        Concluir compra
                         <Icon name="arrow" size={16} />
                       </button>
                     </aside>
                   </div>
                 </>
+              ) : completedPurchaseOwner === cartOwner ? (
+                <div className="empty-state surface">
+                  <div role="status">
+                    <h2>Compra concluída!</h2>
+                    <p>Simulação concluída. Nenhum pagamento foi realizado.</p>
+                  </div>
+                  <button className="primary" onClick={() => go("catalogo")}>
+                    Continuar navegando
+                    <Icon name="arrow" size={18} />
+                  </button>
+                </div>
               ) : cartStatus === "ready" && !cart.expired && (
                 <div className="empty-state surface">
                   <span className="empty-icon">
@@ -2003,8 +2039,7 @@ export default function App() {
           <div className="alert info">
             <Icon name="info" />
             <p>
-              O fluxo termina na reserva do carrinho. Não há checkout, frete ou pagamento. Você
-              também pode criar uma conta de cliente.
+              Você pode reservar produtos e concluir uma compra simulada, sem frete ou pagamento.
             </p>
           </div>
         </Modal>

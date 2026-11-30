@@ -88,10 +88,12 @@ def due_carts(database, limit=100):
     ).sort([("expira_em", 1), ("_id", 1)]).limit(limit))
 
 
-def has_expired_cart(database, user_id, session=None):
-    return database.carrinhos.find_one(
-        {"usuario_id": user_id, "status": "expirado"}, {"_id": 1}, session=session,
-    ) is not None
+def last_cart_expired(database, user_id, session=None):
+    cart = database.carrinhos.find_one(
+        {"usuario_id": user_id, "status": {"$in": ["expirado", "concluido"]}},
+        {"status": 1}, sort=[("encerrado_em", -1), ("_id", -1)], session=session,
+    )
+    return cart is not None and cart["status"] == "expirado"
 
 
 def cart_expired(cart, now):
@@ -147,7 +149,7 @@ def set_cart_quantity(database, user_id, cart_id, code, quantity, product_active
             return cart["_id"]
         if (cart["_id"] if cart else None) != cart_id:
             raise HTTPException(409, STALE_MESSAGE)
-        if cart is None and has_expired_cart(database, user_id, session):
+        if cart is None and last_cart_expired(database, user_id, session):
             raise HTTPException(409, EXPIRED_MESSAGE)
         items = {item["produto_id"]: item["quantidade"] for item in cart["itens"]} if cart else {}
         delta = quantity - items.get(code, 0)
@@ -188,4 +190,41 @@ def set_cart_quantity(database, user_id, cart_id, code, quantity, product_active
         raise HTTPException(409, STALE_MESSAGE) from error
     if expired_id is not None:
         expire_cart(database, expired_id)
+        raise HTTPException(409, EXPIRED_MESSAGE)
+
+
+def complete_cart(database, user_id, cart_id, expected_items):
+    query = {"_id": cart_id, "usuario_id": user_id}
+
+    def confirm(session):
+        cart = database.carrinhos.find_one(query, session=session)
+        if cart is None:
+            raise HTTPException(409, STALE_MESSAGE)
+        if cart["status"] == "concluido":
+            return False
+
+        now = datetime.now(UTC)
+        if cart["status"] == "expirado" or cart_expired(cart, now):
+            return True
+
+        items = {item["produto_id"]: item["quantidade"] for item in cart["itens"]}
+        if cart["status"] != "ativo" or not items or items != expected_items:
+            raise HTTPException(409, STALE_MESSAGE)
+
+        database.carrinhos.update_one(
+            query, {"$set": {"status": "concluido", "encerrado_em": now}}, session=session,
+        )
+        for code, quantity in sorted(items.items()):
+            result = database.estoques.update_one(
+                {"produto_id": code, "quantidade_total": {"$gte": quantity},
+                 "quantidade_reservada": {"$gte": quantity}},
+                {"$inc": {"quantidade_total": -quantity, "quantidade_reservada": -quantity},
+                 "$set": {"atualizado_em": now}}, session=session,
+            )
+            if not result.matched_count:
+                raise HTTPException(409, "Não foi possível confirmar a reserva de um dos produtos.")
+        return False
+
+    if transaction(database, confirm):
+        expire_cart(database, cart_id)
         raise HTTPException(409, EXPIRED_MESSAGE)

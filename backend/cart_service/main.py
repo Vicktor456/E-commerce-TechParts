@@ -85,6 +85,13 @@ class CartActivity(BaseModel):
     cartId: CartId
 
 
+class CartCheckout(CartActivity):
+    model_config = ConfigDict(extra="forbid")
+    items: dict[int, Annotated[int, Field(gt=0, le=1_000_000, strict=True)]] = Field(
+        min_length=1, max_length=5000,
+    )
+
+
 class StockTotal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     total: int = Field(ge=0, le=1_000_000, strict=True)
@@ -139,7 +146,7 @@ def get_cart(request: Request, user_id: Customer):
     refs = product_refs([item["produto_id"] for item in items])
     return {
         "id": str(cart["_id"]) if cart else None,
-        "expired": cart is None and persistence.has_expired_cart(database, user_id),
+        "expired": cart is None and persistence.last_cart_expired(database, user_id),
         "expiresAt": cart["expira_em"].replace(tzinfo=UTC).isoformat() if cart else None,
         "items": [
             {"id": item["produto_id"], "quantity": item["quantidade"],
@@ -158,6 +165,19 @@ def start_cart(request: Request, user_id: Customer, _body: dict):
 @app.put("/api/carrinho/atividade", status_code=204)
 def update_activity(request: Request, user_id: Customer, data: CartActivity):
     persistence.touch_cart(request.app.state.database, user_id, ObjectId(data.cartId))
+    return Response(status_code=204)
+
+
+@app.post("/api/carrinho/concluir", status_code=204)
+def checkout(request: Request, user_id: Customer, data: CartCheckout):
+    database = request.app.state.database
+    cart_id = ObjectId(data.cartId)
+    cart = persistence.get_active_cart(database, user_id)
+    if cart is not None and cart["_id"] == cart_id:
+        refs = product_refs(list(data.items))
+        if any(not refs.get(code, {}).get("active") for code in data.items):
+            raise HTTPException(409, "Remova os produtos indisponíveis do carrinho para concluir a compra.")
+    persistence.complete_cart(database, user_id, cart_id, data.items)
     return Response(status_code=204)
 
 

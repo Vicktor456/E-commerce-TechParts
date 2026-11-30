@@ -73,6 +73,12 @@ Se o Vite mostrar `ECONNREFUSED 127.0.0.1:8000`, confira se o Catalog Service es
 
 Para voltar a executar o sistema com a mesma base e as dependências já instaladas, repita os passos **1, 3 e 4**.
 
+### Compra simulada
+
+Entre como cliente, adicione produtos ao carrinho e clique em **Concluir compra**. O carrinho é encerrado e exibe **Compra concluída!**. A simulação dispensa dados de pagamento.
+
+A disponibilidade diminui na reserva. Na conclusão, o sistema desconta as unidades do estoque total e da quantidade reservada na mesma transação. Por exemplo, um estoque com 2 unidades totais e 1 reservada passa a ter 1 unidade total, 0 reservadas e 1 disponível.
+
 ## Validação da prova de conceito
 
 Com o MongoDB local em execução, instale as ferramentas de validação em uma pasta temporária e execute a suíte na raiz do projeto:

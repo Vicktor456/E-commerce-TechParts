@@ -92,6 +92,26 @@ async function customerFlow() {
     add.click();
     await until(() => dom.window.location.hash === "#carrinho" && doc.querySelector(".cart-item"), "Carrinho");
     assert.match(doc.querySelector(".cart-item").textContent, /899,90/);
+    const stock = async () => (await dom.window.fetch("/api/catalogo/produtos/1")).json();
+    const before = await stock();
+    const cart = await (await dom.window.fetch("/api/carrinho")).json();
+    const checkout = await until(() => {
+      const target = button(doc, "Concluir compra");
+      return target && !target.disabled && target;
+    }, "Concluir compra");
+    checkout.click();
+    await until(() => doc.querySelector('.empty-state [role="status"] h2')?.textContent === "Compra concluída!",
+      "Confirmação da compra");
+    assert.equal(doc.querySelector(".cart-item"), null);
+    const retry = await dom.window.fetch("/api/carrinho/concluir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cartId: cart.id, items: { 1: 1 } }),
+    });
+    assert.equal(retry.status, 204);
+    const after = await stock();
+    assert.equal(after.total, before.total - 1);
+    assert.equal(after.baseReserved, before.baseReserved - 1);
     screens.push("Meu carrinho");
   } finally {
     dom.window.close();

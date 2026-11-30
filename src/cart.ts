@@ -39,6 +39,10 @@ export const purchases = {
     request(`/api/carrinho/itens/${id}`, put({ cartId, quantity })),
   touch: (cartId: string) => request("/api/carrinho/atividade", put({ cartId })),
   start: () => request("/api/carrinho/iniciar", { ...put({}), method: "POST" }),
+  checkout: (cartId: string, items: Cart["items"]) => request("/api/carrinho/concluir", {
+    ...put({ cartId, items: Object.fromEntries(items.map(({ id, quantity }) => [id, quantity])) }),
+    method: "POST",
+  }),
   setStock: async (id: number, total: number): Promise<Stock> =>
     (await request(`/api/estoque/${id}`, put({ total }))).json(),
 };
