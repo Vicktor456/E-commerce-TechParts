@@ -11,7 +11,14 @@ type PurchaseHistory = {
   purchases: {
     id: string;
     completedAt: string;
-    items: { code: number; name: string | null; quantity: number; unitPrice: string | null }[];
+    items: {
+      code: number;
+      name: string | null;
+      quantity: number;
+      unitPrice: string | null;
+      recoveredName: boolean;
+      recoveredPrice: boolean;
+    }[];
     total: string | null;
   }[];
   nextCursor: string | null;

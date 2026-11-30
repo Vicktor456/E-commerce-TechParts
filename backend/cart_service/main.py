@@ -98,6 +98,8 @@ class PurchasedItem(BaseModel):
     name: str | None
     quantity: int
     unitPrice: Decimal | None
+    recoveredName: bool = False
+    recoveredPrice: bool = False
 
 
 class Purchase(BaseModel):
@@ -114,6 +116,8 @@ class Purchase(BaseModel):
             items.append(PurchasedItem(
                 code=item["produto_id"], name=item.get("nome"), quantity=item["quantidade"],
                 unitPrice=price.to_decimal() if price is not None else None,
+                recoveredName=item.get("nome_recuperado", False),
+                recoveredPrice=item.get("preco_recuperado", False),
             ))
         prices = [item.unitPrice * item.quantity for item in items if item.unitPrice is not None]
         return cls(

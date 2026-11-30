@@ -2341,9 +2341,15 @@ function PurchaseHistory() {
                   <tbody>
                     {purchase.items.map((item) => (
                       <tr key={item.code}>
-                        <td>{item.name ?? `Produto #${item.code}`}</td>
+                        <td>
+                          {item.name ?? `Produto #${item.code}`}
+                          {item.recoveredName && <small className="purchase-source">Nome recuperado do catálogo</small>}
+                        </td>
                         <td>{item.quantity}</td>
-                        <td>{item.unitPrice === null ? "Sem registro" : money(Number(item.unitPrice))}</td>
+                        <td>
+                          {item.unitPrice === null ? "Sem registro" : money(Number(item.unitPrice))}
+                          {item.recoveredPrice && <small className="purchase-source">Preço na data da compra</small>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -1755,6 +1755,11 @@ td {
   font-size: 12px;
   padding-block: 15px;
 }
+.purchase-source {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+}
 .admin-layout {
   display: grid;
   grid-template-columns: 205px minmax(0, 1fr);
