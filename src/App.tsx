@@ -2310,13 +2310,13 @@ function ProductHistory({ productId, admin = false }: { productId: number; admin
         <>
           <table>
             <thead>
-              <tr><th>Data da atualização (UTC)</th><th>Preço</th></tr>
+              <tr><th>Data da atualização (horário local)</th><th>Preço</th></tr>
             </thead>
             <tbody>
               {history.items.map((event) => (
                 <tr key={event.id}>
                   <td>{new Date(event.date).toLocaleString("pt-BR", {
-                    dateStyle: "short", timeStyle: "short", timeZone: "UTC",
+                    dateStyle: "short", timeStyle: "short",
                   })}</td>
                   <td className="strong">{money(event.price)}</td>
                 </tr>
