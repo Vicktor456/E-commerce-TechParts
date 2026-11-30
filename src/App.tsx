@@ -1877,7 +1877,7 @@ export default function App() {
                     <div className="alert info">
                       <Icon name="info" />
                       <div>
-                        <strong>Disponível = quantidade total − quantidade reservada</strong>
+                        <strong>Disponível = Total − Reservado</strong>
                         <p>
                           O saldo é calculado a partir das reservas registradas nos carrinhos.
                         </p>
@@ -1893,9 +1893,9 @@ export default function App() {
                           <tr>
                             <th>Produto</th>
                             <th>Estoque total</th>
-                            <th>Reservada</th>
+                            <th>Reservado</th>
                             <th>Disponível</th>
-                            <th>Ajustar total</th>
+                            <th>Ajustar estoque total</th>
                           </tr>
                         </thead>
                         <tbody>
